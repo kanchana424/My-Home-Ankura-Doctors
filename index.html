@@ -1,175 +1,242 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MY HOME ANKURA DOCTORS</title>
 
 <style>
-body{
-font-family:Arial,sans-serif;
+
+*{
 margin:0;
-background:#f4f8fc;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI,Arial,sans-serif;
+}
+
+body{
+background:#f4f8fb;
 }
 
 .header{
-background:#0077cc;
+background:linear-gradient(135deg,#0066cc,#00a3ff);
 color:white;
-padding:25px;
+padding:35px;
 text-align:center;
 }
 
+.header h1{
+font-size:40px;
+}
+
 .container{
-max-width:1000px;
+max-width:1200px;
 margin:auto;
+padding:25px;
+}
+
+.selector{
+background:white;
 padding:20px;
+border-radius:12px;
+box-shadow:0 2px 10px rgba(0,0,0,0.08);
+margin-bottom:20px;
 }
 
 select{
 width:100%;
-padding:12px;
+padding:14px;
 font-size:16px;
 border-radius:8px;
-margin-bottom:20px;
+border:1px solid #ccc;
 }
 
-.doctor{
+.doctors{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+gap:15px;
+}
+
+.doctor-card{
 background:white;
-padding:15px;
-margin-bottom:10px;
-border-radius:8px;
+padding:18px;
+border-radius:12px;
 cursor:pointer;
-box-shadow:0 2px 6px rgba(0,0,0,0.1);
+box-shadow:0 2px 8px rgba(0,0,0,0.08);
+transition:.3s;
 }
 
-.doctor:hover{
-background:#eef6ff;
+.doctor-card:hover{
+background:#eef7ff;
+transform:translateY(-3px);
 }
 
-.popup{
+.doctor-name{
+font-size:18px;
+font-weight:600;
+color:#0055aa;
+}
+
+.modal{
 display:none;
 position:fixed;
 top:0;
 left:0;
 width:100%;
 height:100%;
-background:rgba(0,0,0,0.6);
+background:rgba(0,0,0,.6);
+justify-content:center;
+align-items:center;
+padding:20px;
 }
 
-.popup-content{
+.modal-content{
 background:white;
-width:90%;
-max-width:500px;
-margin:100px auto;
-padding:20px;
-border-radius:10px;
+width:100%;
+max-width:650px;
+padding:25px;
+border-radius:15px;
+position:relative;
+}
+
+.close{
+position:absolute;
+right:20px;
+top:10px;
+font-size:28px;
+cursor:pointer;
+}
+
+.field{
+margin-bottom:15px;
+line-height:1.6;
+}
+
+.label{
+font-weight:bold;
+color:#0066cc;
 }
 
 .btn{
 display:inline-block;
-padding:10px 15px;
-background:#28a745;
-color:white;
+padding:12px 18px;
 text-decoration:none;
-border-radius:6px;
+border-radius:8px;
+color:white;
+margin-right:10px;
 margin-top:10px;
 }
 
-.mapbtn{
+.call{
+background:#28a745;
+}
+
+.map{
 background:#dc3545;
 }
+
+.count{
+margin-top:15px;
+font-weight:600;
+color:#555;
+}
+
 </style>
+
 </head>
 
 <body>
 
 <div class="header">
-<h1>MY HOME ANKURA DOCTORS</h1>
+<h1>🏥 MY HOME ANKURA DOCTORS</h1>
+<p>Select Specialty to find Doctors</p>
 </div>
 
 <div class="container">
 
+<div class="selector">
+
 <select id="speciality">
-<option value="">Select Speciality</option>
+<option value="">Select Specialty</option>
 </select>
 
-<div id="doctorList"></div>
+<div id="count" class="count"></div>
 
 </div>
 
-<div id="popup" class="popup">
-<div class="popup-content">
-
-<h2 id="doctorName"></h2>
-
-<p><b>Speciality:</b> <span id="doctorSpec"></span></p>
-
-<p><b>Phone:</b> <span id="doctorPhone"></span></p>
-
-<p><b>Location:</b> <span id="doctorLocation"></span></p>
-
-<a id="callBtn" class="btn">Call</a>
-
-<a id="mapBtn" class="btn mapbtn" target="_blank">
-Directions
-</a>
-
-<br><br>
-
-<button onclick="closePopup()">Close</button>
+<div id="doctorList" class="doctors"></div>
 
 </div>
+
+<div id="modal" class="modal">
+
+<div class="modal-content">
+
+<span class="close" onclick="closeModal()">&times;</span>
+
+<div id="doctorDetails"></div>
+
+</div>
+
 </div>
 
 <script>
 
-const csvUrl=
+const CSV_URL =
 "https://docs.google.com/spreadsheets/d/e/2PACX-1vTBqsOy6DOSViXHY5H7YmdOranMGDApxq3HlHbsKxrSaC7r-PbpzvLqFxDLw5J4ct2CCzhoLPRnJ4EW/pub?output=csv";
 
 let doctors=[];
 
-async function loadData(){
+async function loadDoctors(){
 
-const res=await fetch(csvUrl);
+const response = await fetch(CSV_URL);
+const text = await response.text();
 
-const text=await res.text();
+const rows = text.trim().split("\n");
 
-const rows=text.trim().split("\n").slice(1);
+const headers = rows[0]
+.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
 
-doctors=rows.map(row=>{
+for(let i=1;i<rows.length;i++){
 
-const cols=row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+const cols = rows[i]
+.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
 
-return{
-speciality:cols[0]?.replace(/"/g,"")||"",
-doctor:cols[1]?.replace(/"/g,"")||"",
-phone:cols[2]?.replace(/"/g,"")||"",
-location:cols[3]?.replace(/"/g,"")||"",
-map:cols[4]?.replace(/"/g,"")||""
-};
+if(!cols || cols.length < 4) continue;
+
+doctors.push({
+
+speciality:(cols[0]||"").replaceAll('"','').trim(),
+doctor:(cols[1]||"").replaceAll('"','').trim(),
+phone:(cols[2]||"").replaceAll('"','').trim(),
+location:(cols[3]||"").replaceAll('"','').trim(),
+map:(cols[4]||"").replaceAll('"','').trim()
 
 });
 
-loadSpecialities();
+}
+
+populateSpecialities();
 
 }
 
-function loadSpecialities(){
+function populateSpecialities(){
 
 const dropdown=document.getElementById("speciality");
 
-const specialities=[
-...new Set(doctors.map(d=>d.speciality))
-];
-
-specialities.sort();
+const specialities=
+[...new Set(
+doctors
+.filter(d=>d.speciality)
+.map(d=>d.speciality)
+)]
+.sort();
 
 specialities.forEach(sp=>{
 
 const option=document.createElement("option");
 
 option.value=sp;
-
 option.textContent=sp;
 
 dropdown.appendChild(option);
@@ -178,74 +245,95 @@ dropdown.appendChild(option);
 
 }
 
-document.getElementById("speciality")
+document
+.getElementById("speciality")
 .addEventListener("change",function(){
 
-const selected=this.value;
+const speciality=this.value;
 
 const filtered=
 doctors.filter(
-d=>d.speciality===selected
+d=>d.speciality===speciality
 );
+
+document.getElementById("count").innerHTML=
+filtered.length+" Doctor(s) Found";
 
 let html="";
 
 filtered.forEach((doc,index)=>{
 
 html+=`
-<div class="doctor"
-onclick="showDoctor('${encodeURIComponent(JSON.stringify(doc))}')">
 
+<div class="doctor-card"
+onclick="showDoctor(${doctors.indexOf(doc)})">
+
+<div class="doctor-name">
 ${doc.doctor}
+</div>
 
 </div>
+
 `;
 
 });
 
-document.getElementById("doctorList").innerHTML=html;
+document.getElementById("doctorList")
+.innerHTML=html;
 
 });
 
-function showDoctor(docString){
+function showDoctor(index){
 
-const doc=
-JSON.parse(
-decodeURIComponent(docString)
-);
+const d=doctors[index];
 
-document.getElementById("doctorName").innerText=
-doc.doctor;
+document.getElementById("doctorDetails").innerHTML=`
 
-document.getElementById("doctorSpec").innerText=
-doc.speciality;
+<h2>${d.doctor}</h2>
 
-document.getElementById("doctorPhone").innerText=
-doc.phone;
+<div class="field">
+<div class="label">Specialty</div>
+${d.speciality}
+</div>
 
-document.getElementById("doctorLocation").innerText=
-doc.location;
+<div class="field">
+<div class="label">Appointment Number</div>
+${d.phone}
+</div>
 
-document.getElementById("callBtn").href=
-"tel:"+doc.phone;
+<div class="field">
+<div class="label">Consultation Location</div>
+${d.location}
+</div>
 
-document.getElementById("mapBtn").href=
-doc.map ||
-("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(doc.location));
+<a class="btn call"
+href="tel:${d.phone}">
+📞 Call
+</a>
 
-document.getElementById("popup").style.display=
-"block";
+<a class="btn map"
+href="${d.map || ('https://maps.google.com/?q='+encodeURIComponent(d.location))}"
+target="_blank">
+
+📍 Directions
+
+</a>
+
+`;
+
+document.getElementById("modal")
+.style.display="flex";
 
 }
 
-function closePopup(){
+function closeModal(){
 
-document.getElementById("popup").style.display=
-"none";
+document.getElementById("modal")
+.style.display="none";
 
 }
 
-loadData();
+loadDoctors();
 
 </script>
 
